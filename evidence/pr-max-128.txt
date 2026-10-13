@@ -1,0 +1,6 @@
+Exit code: 1
+[INFO] Git 변경 수집 완료. 안전 모드=True, 일부 생략=True
+[INFO] model=gpt-5.5, temperature=1.0, max_tokens=128, detail=detailed
+[INFO] AI API 호출 횟수: 1
+
+[ERROR] 생성이 토큰 상한에 도달했습니다. --max-tokens 값을 늘리세요.

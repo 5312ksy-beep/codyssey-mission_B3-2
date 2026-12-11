@@ -27,12 +27,12 @@ def main(argv: list[str] | None = None) -> int:
         if not 0 <= args.temperature <= 2 or args.max_tokens < 1:
             raise ValueError('--temperature는 0~2, --max-tokens는 1 이상이어야 합니다.')
         key = os.getenv('AI_API_KEY', '').strip()
-        if not key:
-            raise ValueError('AI_API_KEY 환경변수가 없습니다. 터미널에서 키를 설정하세요.')
         changes = collect(Path.cwd(), key, args.safe_mode)
         if not changes.status:
             print('[INFO] 변경 사항이 없습니다. 생성하지 않고 종료합니다.')
             return 0
+        if not key:
+            raise ValueError('AI_API_KEY 환경변수가 없습니다. 터미널에서 키를 설정하세요.')
         if not changes.diff.strip():
             raise ValueError('전송 가능한 변경 내용이 없습니다. 제외된 민감 파일과 변경 내용을 확인하세요.')
         if not args.base_url or not args.model:

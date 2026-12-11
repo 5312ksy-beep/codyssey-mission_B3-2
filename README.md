@@ -11,6 +11,7 @@ Python 3.10 이상과 Git이 필요합니다. Python 표준 라이브러리만 �
 PowerShell에서 프로젝트 폴더로 이동한 뒤 설정합니다. 주소와 모델은 기본값이 있으므로 해당 두 환경변수는 생략해도 됩니다.
 
 ```powershell
+git clone https://github.com/5312ksy-beep/codyssey-mission_B3-2.git
 cd codyssey-mission_B3-2
 $env:AI_BASE_URL = "https://copa.codyssey.kr/v1"
 $env:AI_MODEL = "gpt-5.5"
@@ -24,7 +25,7 @@ Remove-Variable secret
 
 ## 실행
 
-Git 저장소 루트에서 실행합니다. 이 폴더는 로컬 Git 저장소로 초기화되어 있으며 원격 저장소는 설정하지 않았습니다. 다른 저장소에서는 이 프로그램의 `main.py` 절대 경로로 실행할 수 있습니다.
+Git 저장소 루트에서 실행합니다. 다른 저장소에서는 이 프로그램의 `main.py` 절대 경로로 실행할 수 있습니다. 처음 복제한 직후에는 변경 사항이 없으므로, 생성 흐름을 실습하려면 `demo.txt` 같은 파일에 민감정보가 없는 변경을 만들어 주세요.
 
 ```powershell
 python main.py commit
@@ -33,7 +34,7 @@ python main.py --help
 python main.py pr --temperature 1 --max-tokens 1000 --detail normal
 ```
 
-추적 중인 파일의 staged/unstaged diff를 모두 수집하며, 새 파일도 제한된 범위에서 읽습니다. 변경이 없으면 API 호출 없이 종료합니다. 비밀 파일은 제외합니다. 변경이 있지만 전송 가능한 내용이 없으면 이유를 안내합니다.
+추적 중인 파일의 staged/unstaged diff를 모두 수집하며, 새 파일도 제한된 범위에서 읽습니다. 변경이 없으면 키 설정 여부와 상관없이 변경 사항이 없다고 표시하고 종료 코드 0을 반환합니다. 변경이 있는데 키가 없으면 설정 안내와 종료 코드 1을 반환합니다. 비밀 파일은 제외하며 전송 가능한 내용이 없으면 이유를 안내합니다. 이 경우들은 API를 호출하지 않습니다.
 
 | 옵션 | 기본값 | 의미 |
 | --- | --- | --- |
@@ -44,7 +45,7 @@ python main.py pr --temperature 1 --max-tokens 1000 --detail normal
 | `--detail` | normal | brief/normal/detailed 프롬프트 상세도 |
 | `--context` | 없음 | 변경 배경·요구사항 |
 | `--safe-mode` | ON | 패턴 마스킹과 전송량 제한 |
-| `--no-safe-mode` | OFF로 변경 | 패턴/전송량 제한 해제. 실제 사용 키와 비밀 파일 제외는 유지 |
+| `--no-safe-mode` | OFF로 변경 | 안전 모드의 패턴 및 전체 전송량 제한 해제. 실제 사용 키 마스킹, 비밀 파일 제외, 새 파일 읽기 상한은 유지 |
 
 모델마다 지원하는 파라미터와 범위가 다릅니다. 센터 GPT-5.5에 실제 호출한 결과 temperature=0.2는 HTTP 502 provider_error, 1은 정상 응답이었습니다. 이 연결에서는 1을 사용하고, 다양성 비교가 필요하면 다른 지원 모델로 바꿔 별도 확인하세요. 높은 temperature가 반드시 긴 출력을 만들지는 않습니다. max_tokens도 길이의 목표가 아니라 상한이며, 너무 낮으면 JSON이 잘릴 수 있습니다. 잘린 응답은 성공으로 표시하지 않습니다.
 
@@ -106,7 +107,7 @@ python main.py pr --temperature 1 --max-tokens 800 --detail detailed
 python main.py pr --temperature 1 --max-tokens 1600 --detail detailed
 ```
 
-기능 흐름과 설계 이유는 [docs/DESIGN.md](docs/DESIGN.md)를 참고하세요. GitHub 업로드는 저장소 주소가 정해진 후 진행합니다.
+기능 흐름, 설계 이유, 팀 적용 시 개선 우선순위는 [코드 흐름과 설계 이유](docs/DESIGN.md)를 참고하세요.
 
 ## 실제 연결 확인
 

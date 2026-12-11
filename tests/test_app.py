@@ -66,8 +66,8 @@ class AppTests(unittest.TestCase):
     def test_clean_repository(self):
         (self.root / 'app.py').unlink()
         with patch('main.generate') as api:
-            code, out, _ = self.run_cli('commit')
-        self.assertEqual(code, 0)
+            code, out, err = self.run_cli('commit', env={})
+        self.assertEqual(code, 0, err)
         self.assertIn('변경 사항이 없습니다', out)
         api.assert_not_called()
 
@@ -103,6 +103,23 @@ class AppTests(unittest.TestCase):
         changes = collect(self.root, KEY)
         self.assertTrue(changes.truncated)
         self.assertLessEqual(len(changes.diff.splitlines()), 200)
+
+    def test_secret_at_transmission_limit(self):
+        path = self.root / 'app.py'
+        subprocess.run(['git', 'add', 'app.py'], check=True)
+        subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                        'commit', '-qm', 'baseline'], check=True)
+        path.write_text('x' * 19_890 + ' ' + KEY + '\n', encoding='utf-8')
+        changes = collect(self.root, KEY)
+        self.assertTrue(changes.truncated)
+        self.assertNotIn(KEY[:4], changes.diff)
+
+        path.unlink()
+        (self.root / 'new.txt').write_text('safe line\n' + 'x' * 19_980 + ' ' + KEY, encoding='utf-8')
+        changes = collect(self.root, KEY)
+        self.assertTrue(changes.truncated)
+        self.assertIn('safe line', changes.diff)
+        self.assertNotIn(KEY[:4], changes.diff)
 
     def test_staged_and_unstaged_changes(self):
         subprocess.run(['git', 'add', 'app.py'], check=True)

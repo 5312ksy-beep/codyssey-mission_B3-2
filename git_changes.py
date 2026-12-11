@@ -68,19 +68,21 @@ def collect(root: Path, key: str, safe_mode: bool = True) -> Changes:
             if b'\0' in raw:
                 parts.append(f'NEW FILE {name}: binary content omitted')
             else:
-                parts.append(f'NEW FILE {name}\n' + raw[:20000].decode('utf-8', errors='replace'))
-                truncated |= len(raw) > 20000
+                if len(raw) > 20000:
+                    # 잘린 마지막 줄에는 미완성 키나 이메일이 남을 수 있다.
+                    raw = raw[:20000].rpartition(b'\n')[0]
+                    truncated = True
+                parts.append(f'NEW FILE {name}\n' + raw.decode('utf-8', errors='replace'))
         else:
             parts.append(git(root, 'diff', '--no-ext-diff', '--no-textconv', '--', name))
             parts.append(git(root, 'diff', '--cached', '--no-ext-diff', '--no-textconv', '--', name))
     diff = '\n'.join(parts)
     if safe_mode:
+        status, diff = mask(status, key), mask(diff, key)
         lines = diff.splitlines()
         truncated |= len(lines) > 200 or len(diff) > 20000
         diff = '\n'.join(lines[:200])[:20000]
-    # 실제 사용 키는 안전 모드 OFF에서도 전송하지 않는다.
-    if safe_mode:
-        status, diff = mask(status, key), mask(diff, key)
     elif key:
+        # 실제 사용 키는 안전 모드 OFF에서도 마스킹한다.
         status, diff = status.replace(key, '[REDACTED]'), diff.replace(key, '[REDACTED]')
     return Changes(status, diff, truncated)

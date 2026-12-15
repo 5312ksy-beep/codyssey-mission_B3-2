@@ -94,6 +94,21 @@ class AppTests(unittest.TestCase):
         self.assertIn('AI_API_KEY', err)
         api.assert_not_called()
 
+    def test_key_wrappers_are_removed_before_the_request(self):
+        with patch('main.generate', return_value=PR) as api:
+            code, _, err = self.run_cli('pr', env={**ENV, 'AI_API_KEY': f'  "Bearer {KEY}"  '})
+        self.assertEqual(code, 0, err)
+        self.assertEqual(api.call_args.args[1], KEY)
+
+    def test_masked_or_malformed_key_is_rejected_before_the_request(self):
+        for key in ('sk-****-visible', '<virtual-key>', 'key\x7fvalue', 'key with space'):
+            with self.subTest(key=key), patch('main.generate') as api:
+                code, _, err = self.run_cli('pr', env={**ENV, 'AI_API_KEY': key})
+                self.assertEqual(code, 1)
+                self.assertIn('AI_API_KEY', err)
+                self.assertNotIn(key, err)
+                api.assert_not_called()
+
     def test_missing_endpoint(self):
         code, _, err = self.run_cli('pr', env={'AI_API_KEY': KEY, 'AI_BASE_URL': '', 'AI_MODEL': ''})
         self.assertEqual(code, 1)

@@ -19,7 +19,7 @@ $env:AI_API_KEY = [System.Net.NetworkCredential]::new("", $secret).Password
 Remove-Variable secret
 ```
 
-환경변수는 현재 터미널에 적용됩니다. 키를 코드, README, .env, 화면 캡처에 넣지 마세요.
+환경변수는 현재 터미널에 적용됩니다. 콘솔에서 복사한 전체 키 값을 입력합니다. 키에 포함된 가림 표시, 예시 값, 내부 공백 등은 API에 보내기 전에 오류로 표시합니다. 키를 코드, README, .env, 화면 캡처에 넣지 마세요.
 
 ## 실행
 
@@ -107,6 +107,10 @@ python main.py pr --max-tokens 1600 --detail detailed
 ```
 
 기능 흐름, 설계 이유, 팀 적용 시 개선 우선순위는 [코드 흐름과 설계 이유](docs/DESIGN.md)를 참고하세요.
+
+## 실제 Anthropic 호환 방식 실행 기록
+
+2026-12-15에 임시 Git 저장소의 환영 문구 예제로 코디세이 `claude-sonnet-4` 모델을 호출했습니다. `pr`과 `commit` 모두 API를 한 번 호출해 HTTP 200을 받았으며 종료 코드 0으로 초안을 출력했습니다. [실행 기록](evidence/anthropic-run.txt)
 
 ## 이전 OpenAI 호환 방식 실행 기록
 

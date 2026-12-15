@@ -10,6 +10,16 @@ from git_changes import collect, mask
 from prompts import build_prompt
 
 
+def normalize_api_key(value: str) -> str:
+    key = value.strip()
+    for _ in range(2):
+        if len(key) >= 2 and key[0] in {'"', "'"} and key[-1] == key[0]:
+            key = key[1:-1].strip()
+        if key.lower().startswith('bearer '):
+            key = key[7:].strip()
+    return key
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description='Git 변경으로 커밋 메시지와 PR 초안 생성')
     parser.add_argument('command', choices=['commit', 'pr'])
@@ -29,6 +39,7 @@ def main(argv: list[str] | None = None) -> int:
         args.model = 'claude-sonnet-4' if args.api_format == 'anthropic' else 'gpt-5.5'
     if args.base_url is None:
         args.base_url = 'https://copa.codyssey.kr' if args.api_format == 'anthropic' else 'https://copa.codyssey.kr/v1'
+    key = normalize_api_key(os.getenv('AI_API_KEY', ''))
     calls = 0
     try:
         temperature = args.temperature
@@ -39,13 +50,16 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError('--max-tokens는 1 이상이어야 합니다.')
         if args.api_format == 'openai' and temperature is None:
             temperature = 1.0
-        key = os.getenv('AI_API_KEY', '').strip()
         changes = collect(Path.cwd(), key, args.safe_mode)
         if not changes.status:
             print('[INFO] 변경 사항이 없습니다. 생성하지 않고 종료합니다.')
             return 0
         if not key:
             raise ValueError('AI_API_KEY 환경변수가 없습니다. 터미널에서 키를 설정하세요.')
+        if '****' in key or '…' in key or (key.startswith('<') and key.endswith('>')):
+            raise ValueError('AI_API_KEY에 가려진 표시나 예시 값이 있습니다. 센터 콘솔에서 전체 키를 복사하세요.')
+        if not key.isascii() or any(c.isspace() or not c.isprintable() or c in {'"', "'"} for c in key):
+            raise ValueError('AI_API_KEY에 공백, 따옴표 또는 보이지 않는 문자가 있습니다. 전체 키 값만 복사하세요.')
         if not changes.diff.strip():
             raise ValueError('전송 가능한 변경 내용이 없습니다. 제외된 민감 파일과 변경 내용을 확인하세요.')
         if not args.base_url or not args.model:
@@ -75,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         print('[INFO] AI 초안입니다. 변경 이유와 테스트 방법을 검토한 뒤 사용하세요.')
         return 0
     except (ValueError, OSError) as exc:
-        print(f'[ERROR] {mask(str(exc), os.getenv("AI_API_KEY", ""))}', file=sys.stderr)
+        print(f'[ERROR] {mask(str(exc), key)}', file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print('[ERROR] 실행을 취소했습니다.', file=sys.stderr)

@@ -12,15 +12,14 @@ def generate(base_url: str, key: str, model: str, prompt: str,
     if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError('AI_BASE_URL은 센터에서 안내한 HTTPS 기본 주소로 설정하세요.')
     url = base_url.rstrip('/')
-    headers = {'Content-Type': 'application/json'}
+    headers = {'Content-Type': 'application/json', 'Authorization': f'Bearer {key}'}
     if api_format == 'anthropic':
         path = parsed.path.rstrip('/')
         if not path.endswith('/v1/messages'):
             url += '/messages' if path.endswith('/v1') else '/v1/messages'
-        headers.update({'x-api-key': key, 'anthropic-version': '2023-06-01'})
+        headers['anthropic-version'] = '2023-06-01'
     else:
         url += '/chat/completions'
-        headers['Authorization'] = f'Bearer {key}'
     body = {'model': model, 'messages': [{'role': 'user', 'content': prompt}],
             'max_tokens': max_tokens}
     if temperature is not None:

@@ -53,10 +53,12 @@ class AppTests(unittest.TestCase):
 
     def test_default_anthropic_commit_and_pr(self):
         cases = [
-            ('commit', COMMIT, '--- Commit Message ---', 'https://example.invalid'),
-            ('pr', PR, '## How to Test', 'https://example.invalid/v1/'),
+            ('commit', COMMIT, '--- Commit Message ---', {'AI_API_KEY': KEY},
+             'https://copa.codyssey.kr/v1/messages', 'claude-sonnet-4'),
+            ('pr', PR, '## How to Test', {**ENV, 'AI_BASE_URL': 'https://example.invalid/v1/'},
+             'https://example.invalid/v1/messages', ENV['AI_MODEL']),
         ]
-        for command, answer, expected, url in cases:
+        for command, answer, expected, env, expected_url, expected_model in cases:
             with self.subTest(command=command), patch('ai_client.request.build_opener') as opener:
                 payload = {'stop_reason': 'end_turn', 'content': [
                     {'type': 'thinking', 'thinking': 'ignored'},
@@ -64,18 +66,26 @@ class AppTests(unittest.TestCase):
                     {'type': 'text', 'text': answer[10:]},
                 ]}
                 opener.return_value.open.return_value = io.StringIO(json.dumps(payload))
-                code, out, err = self.run_cli(command, env={**ENV, 'AI_BASE_URL': url})
+                code, out, err = self.run_cli(command, env=env)
                 self.assertEqual(code, 0, err)
                 self.assertIn(expected, out)
                 self.assertIn('api_format=anthropic', out)
                 opener.return_value.open.assert_called_once()
                 req = opener.return_value.open.call_args.args[0]
-                self.assertEqual(req.full_url, 'https://example.invalid/v1/messages')
-                self.assertEqual(req.get_header('X-api-key'), KEY)
+                self.assertEqual(req.full_url, expected_url)
+                self.assertEqual(req.get_header('Authorization'), f'Bearer {KEY}')
                 self.assertEqual(req.get_header('Anthropic-version'), '2023-06-01')
                 body = json.loads(req.data)
+                self.assertEqual(body['model'], expected_model)
                 self.assertEqual(body['max_tokens'], 1600)
                 self.assertNotIn('temperature', body)
+
+    def test_openai_uses_its_own_defaults(self):
+        with patch('main.generate', return_value=PR) as api:
+            code, _, err = self.run_cli('pr', '--api-format', 'openai', env={'AI_API_KEY': KEY})
+        self.assertEqual(code, 0, err)
+        self.assertEqual(api.call_args.args[:3], ('https://copa.codyssey.kr/v1', KEY, 'gpt-5.5'))
+        self.assertEqual(api.call_args.kwargs['api_format'], 'openai')
 
     def test_missing_key_does_not_call_api(self):
         with patch('main.generate') as api:

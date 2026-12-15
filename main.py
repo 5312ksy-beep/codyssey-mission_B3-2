@@ -13,8 +13,9 @@ from prompts import build_prompt
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description='Git 변경으로 커밋 메시지와 PR 초안 생성')
     parser.add_argument('command', choices=['commit', 'pr'])
-    parser.add_argument('--model', default=os.getenv('AI_MODEL', 'gpt-5.5'), help='센터 모델 이름 (기본 gpt-5.5, 또는 AI_MODEL)')
-    parser.add_argument('--base-url', default=os.getenv('AI_BASE_URL', 'https://copa.codyssey.kr/v1'), help='센터 HTTPS 기본 API 주소 (또는 AI_BASE_URL)')
+    parser.add_argument('--model', default=os.getenv('AI_MODEL'),
+                        help='센터 모델 ID (또는 AI_MODEL, Anthropic 기본 claude-sonnet-4, OpenAI 기본 gpt-5.5)')
+    parser.add_argument('--base-url', default=os.getenv('AI_BASE_URL'), help='센터 HTTPS 기본 API 주소 (또는 AI_BASE_URL)')
     parser.add_argument('--api-format', choices=['anthropic', 'openai'], default='anthropic',
                         help='API 호환 방식 (기본 anthropic)')
     parser.add_argument('--temperature', type=float, help='지원 모델에서 생성의 다양성 설정')
@@ -24,6 +25,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--safe-mode', action=argparse.BooleanOptionalAction, default=True,
                         help='기본 ON: 패턴 마스킹, 최대 10개 파일/200줄/20000자')
     args = parser.parse_args(argv)
+    if args.model is None:
+        args.model = 'claude-sonnet-4' if args.api_format == 'anthropic' else 'gpt-5.5'
+    if args.base_url is None:
+        args.base_url = 'https://copa.codyssey.kr' if args.api_format == 'anthropic' else 'https://copa.codyssey.kr/v1'
     calls = 0
     try:
         temperature = args.temperature

@@ -6,7 +6,7 @@
 
 main은 CLI 옵션과 환경변수를 읽고 각 단계를 연결합니다. git_changes는 subprocess로 Git을 실행해 status와 diff를 수집합니다. shell=True를 사용하지 않으므로 파일명이 셸 명령으로 실행되지 않습니다. 프롬프트에 들어갈 데이터는 수집 단계에서 안전 처리합니다.
 
-prompts는 목적과 입력 맥락을 묶습니다. ai_client는 호환 방식에 맞춰 HTTP POST 요청과 JSON 응답을 처리합니다. 기본 Anthropic Messages API는 `x-api-key`와 `anthropic-version` 헤더를 보내고 `content` 배열에서 텍스트 블록을 읽습니다. OpenAI Chat Completions API는 `Authorization` 헤더를 보내고 `choices[0].message.content`를 읽습니다. formatting은 두 방식에서 얻은 텍스트에 같은 출력 규칙을 적용합니다.
+prompts는 목적과 입력 맥락을 묶습니다. ai_client는 두 호환 방식 모두에서 센터의 API 키를 `Authorization` Bearer 토큰으로 전송합니다. 기본 Anthropic Messages API는 `anthropic-version` 헤더를 함께 보내고 `content` 배열에서 텍스트 블록을 읽습니다. OpenAI Chat Completions API는 `choices[0].message.content`를 읽습니다. formatting은 두 방식에서 얻은 텍스트에 같은 출력 규칙을 적용합니다.
 
 Git과 API를 분리한 이유는 변경 수집 방식과 통신 방식이 독립적으로 바뀌기 때문입니다. Git 결과를 API 없이 검사하고, API 호출은 Git 없이 가짜 응답으로 검사할 수 있습니다. 프롬프트와 출력 검증도 분리했습니다. 모델에게 규칙을 요청하는 일과 실제 준수 여부를 확인하는 일은 서로 다릅니다.
 

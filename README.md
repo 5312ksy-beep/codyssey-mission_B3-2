@@ -6,7 +6,7 @@ Git 변경 내용을 AI API에 전달해 커밋 메시지와 PR 제목·본문 �
 
 Python 3.10 이상과 Git이 필요합니다. Python 표준 라이브러리만 사용하므로 pip 설치는 필요 없습니다.
 
-센터의 API 콘솔 안내에 따라 기본 주소는 `https://copa.codyssey.kr/v1`, 모델은 `gpt-5.5`로 설정되어 있습니다. 화면의 x2는 차감 배수이며 모델 ID에 포함하지 않습니다. 다른 API 형식이라면 `ai_client.py`의 요청·응답 변환이 필요합니다.
+기본 호환 방식은 Anthropic Messages API입니다. 센터 주소는 `https://copa.codyssey.kr/v1`, 기존 기본 모델 ID는 `gpt-5.5`입니다. 센터 콘솔의 Anthropic 호환 설정에 표시된 실제 모델 ID가 다르면 `AI_MODEL` 또는 `--model`로 지정합니다. OpenAI 호환 설정을 사용하는 경우 `--api-format openai`를 붙입니다.
 
 PowerShell에서 프로젝트 폴더로 이동한 뒤 설정합니다. 주소와 모델은 기본값이 있으므로 해당 두 환경변수는 생략해도 됩니다.
 
@@ -31,7 +31,7 @@ Git 저장소 루트에서 실행합니다. 다른 저장소에서는 이 프로
 python main.py commit
 python main.py pr --context "입력 오류를 사용자에게 명확히 안내하기 위한 수정"
 python main.py --help
-python main.py pr --temperature 1 --max-tokens 1000 --detail normal
+python main.py pr --max-tokens 1000 --detail normal
 ```
 
 추적 중인 파일의 staged/unstaged diff를 모두 수집하며, 새 파일도 제한된 범위에서 읽습니다. 변경이 없으면 키 설정 여부와 상관없이 변경 사항이 없다고 표시하고 종료 코드 0을 반환합니다. 변경이 있는데 키가 없으면 설정 안내와 종료 코드 1을 반환합니다. 비밀 파일은 제외하며 전송 가능한 내용이 없으면 이유를 안내합니다. 이 경우들은 API를 호출하지 않습니다.
@@ -40,14 +40,15 @@ python main.py pr --temperature 1 --max-tokens 1000 --detail normal
 | --- | --- | --- |
 | `--model` | `AI_MODEL` | 모델 선택 |
 | `--base-url` | `AI_BASE_URL` | HTTPS API 기본 주소 |
-| `--temperature` | 1 | 생성의 다양성, 허용 입력 0~2. 센터 GPT-5.5 연결은 1만 사용 |
+| `--api-format` | anthropic | `anthropic`은 Messages, `openai`는 Chat Completions |
+| `--temperature` | Anthropic은 API 기본값, OpenAI는 1 | 모델이 지원하는 경우 생성의 다양성 설정. Anthropic 입력은 0~1, OpenAI 입력은 0~2 |
 | `--max-tokens` | 1600 | 출력 토큰 상한 |
 | `--detail` | normal | brief/normal/detailed 프롬프트 상세도 |
 | `--context` | 없음 | 변경 배경·요구사항 |
 | `--safe-mode` | ON | 패턴 마스킹과 전송량 제한 |
 | `--no-safe-mode` | OFF로 변경 | 안전 모드의 패턴 및 전체 전송량 제한 해제. 실제 사용 키 마스킹, 비밀 파일 제외, 새 파일 읽기 상한은 유지 |
 
-모델마다 지원하는 파라미터와 범위가 다릅니다. 센터 GPT-5.5에 실제 호출한 결과 temperature=0.2는 HTTP 502 provider_error, 1은 정상 응답이었습니다. 이 연결에서는 1을 사용하고, 다양성 비교가 필요하면 다른 지원 모델로 바꿔 별도 확인하세요. 높은 temperature가 반드시 긴 출력을 만들지는 않습니다. max_tokens도 길이의 목표가 아니라 상한이며, 너무 낮으면 JSON이 잘릴 수 있습니다. 잘린 응답은 성공으로 표시하지 않습니다.
+모델마다 지원하는 파라미터와 범위가 다릅니다. Anthropic 호환 요청은 `--temperature`를 지정한 경우에만 해당 값을 보냅니다. 센터 GPT-5.5의 이전 OpenAI 호환 실험에서는 temperature=0.2가 HTTP 502 provider_error, 1이 정상 응답이었습니다. 높은 temperature가 반드시 긴 출력을 만들지는 않습니다. max_tokens는 출력 상한이며, 너무 낮으면 JSON이 잘릴 수 있습니다. 잘린 응답은 오류로 처리합니다.
 
 ## 출력 예시
 
@@ -103,14 +104,14 @@ python -m unittest discover -s tests -v
 동일한 Git 변경에서 아래 명령의 결과를 비교하세요. 결과는 비결정적이므로 한 번의 결과만으로 항상 같은 차이가 난다고 주장하지 마세요. detail과 temperature를 고정하고 토큰 상한만 바꿉니다. 너무 낮은 상한은 생성 중단 오류가 날 수 있습니다.
 
 ```powershell
-python main.py pr --temperature 1 --max-tokens 800 --detail detailed
-python main.py pr --temperature 1 --max-tokens 1600 --detail detailed
+python main.py pr --max-tokens 800 --detail detailed
+python main.py pr --max-tokens 1600 --detail detailed
 ```
 
 기능 흐름, 설계 이유, 팀 적용 시 개선 우선순위는 [코드 흐름과 설계 이유](docs/DESIGN.md)를 참고하세요.
 
-## 실제 연결 확인
+## 이전 OpenAI 호환 방식 실행 기록
 
-2026-10-13 센터 API에서 `gpt-5.5` 모델 목록 조회 및 커밋/PR 생성을 확인했습니다. 커밋은 temperature=1, max_tokens=1000으로 성공했고, PR은 detailed/1600으로 성공했습니다. 동일한 Git 입력에서 PR을 128로 제한하면 생성 상한 오류(종료 1), 1600이면 완성된 세 섹션 출력(종료 0)이 확인됐습니다. 기본값은 PR에 여유를 주기 위해 1600입니다. 성공 응답은 각각 API 1회 호출이었습니다.
+2026-10-13 센터 API에서 OpenAI 호환 방식으로 `gpt-5.5` 모델 목록 조회 및 커밋/PR 생성을 확인했습니다. 커밋은 temperature=1, max_tokens=1000으로 성공했고, PR은 detailed/1600으로 성공했습니다. 동일한 Git 입력에서 PR을 128로 제한하면 생성 상한 오류(종료 1), 1600이면 완성된 세 섹션 출력(종료 0)이 확인됐습니다. 기본값은 PR에 여유를 주기 위해 1600입니다. 성공 응답은 각각 API 1회 호출이었습니다.
 
 실제 결과: [128 토큰](evidence/pr-max-128.txt), [1600 토큰](evidence/pr-max-1600.txt). 이 비교는 토큰 상한에 따른 잘림/완성 차이를 보여 줍니다. 상한을 높이면 언제나 더 자세해진다는 증거는 아닙니다. 테스트와 예시는 키를 파일에 저장하지 않고 실행했습니다.

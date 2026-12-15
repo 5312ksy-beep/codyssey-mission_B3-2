@@ -51,6 +51,32 @@ class AppTests(unittest.TestCase):
             self.assertIn(expected, out)
             self.assertEqual(api.call_count, 1)
 
+    def test_default_anthropic_commit_and_pr(self):
+        cases = [
+            ('commit', COMMIT, '--- Commit Message ---', 'https://example.invalid'),
+            ('pr', PR, '## How to Test', 'https://example.invalid/v1/'),
+        ]
+        for command, answer, expected, url in cases:
+            with self.subTest(command=command), patch('ai_client.request.build_opener') as opener:
+                payload = {'stop_reason': 'end_turn', 'content': [
+                    {'type': 'thinking', 'thinking': 'ignored'},
+                    {'type': 'text', 'text': answer[:10]},
+                    {'type': 'text', 'text': answer[10:]},
+                ]}
+                opener.return_value.open.return_value = io.StringIO(json.dumps(payload))
+                code, out, err = self.run_cli(command, env={**ENV, 'AI_BASE_URL': url})
+                self.assertEqual(code, 0, err)
+                self.assertIn(expected, out)
+                self.assertIn('api_format=anthropic', out)
+                opener.return_value.open.assert_called_once()
+                req = opener.return_value.open.call_args.args[0]
+                self.assertEqual(req.full_url, 'https://example.invalid/v1/messages')
+                self.assertEqual(req.get_header('X-api-key'), KEY)
+                self.assertEqual(req.get_header('Anthropic-version'), '2023-06-01')
+                body = json.loads(req.data)
+                self.assertEqual(body['max_tokens'], 1600)
+                self.assertNotIn('temperature', body)
+
     def test_missing_key_does_not_call_api(self):
         with patch('main.generate') as api:
             code, out, err = self.run_cli('commit', env={})
@@ -76,6 +102,7 @@ class AppTests(unittest.TestCase):
             code, _, _ = self.run_cli('pr', '--temperature', '0.8', '--max-tokens', '1600', '--detail', 'detailed')
         self.assertEqual(code, 0)
         self.assertEqual(api.call_args.args[4:6], (0.8, 1600))
+        self.assertEqual(api.call_args.kwargs['api_format'], 'anthropic')
         self.assertIn('상세도: detailed', api.call_args.args[3])
 
     def test_regeneration_is_bounded(self):
@@ -141,7 +168,7 @@ class AppTests(unittest.TestCase):
     def test_center_model_temperature_limit(self):
         env = {**ENV, 'AI_MODEL': 'gpt-5.5'}
         with patch('main.generate') as api:
-            code, _, err = self.run_cli('pr', '--temperature', '0.2', env=env)
+            code, _, err = self.run_cli('pr', '--api-format', 'openai', '--temperature', '0.2', env=env)
         self.assertEqual(code, 1)
         self.assertIn('temperature=1', err)
         api.assert_not_called()
@@ -194,6 +221,17 @@ class HttpTests(unittest.TestCase):
             opener.return_value.open.return_value = response
             with self.assertRaisesRegex(ValueError, 'max-tokens'):
                 ai_client.generate(ENV['AI_BASE_URL'], KEY, 'model', 'prompt', .2, 10)
+
+    def test_anthropic_truncated_response(self):
+        url = 'https://example.invalid/v1/messages'
+        response = io.StringIO(json.dumps({'stop_reason': 'max_tokens', 'content': []}))
+        with patch('ai_client.request.build_opener') as opener:
+            opener.return_value.open.return_value = response
+            with self.assertRaisesRegex(ValueError, 'max-tokens'):
+                ai_client.generate(url, KEY, 'model', 'prompt', .2, 10, api_format='anthropic')
+            req = opener.return_value.open.call_args.args[0]
+            self.assertEqual(req.full_url, url)
+            self.assertEqual(json.loads(req.data)['temperature'], .2)
 
 
 if __name__ == '__main__':

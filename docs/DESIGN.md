@@ -6,15 +6,15 @@
 
 main은 CLI 옵션과 환경변수를 읽고 각 단계를 연결합니다. `python-dotenv`의 `dotenv_values()`로 현재 저장소의 `.env`를 읽고 `AI_API_KEY`만 Python 프로세스의 환경변수에 반영합니다. git_changes는 subprocess로 Git을 실행해 status와 diff를 수집합니다. shell=True를 사용하지 않으므로 파일명이 셸 명령으로 실행되지 않습니다. 프롬프트에 들어갈 데이터는 수집 단계에서 안전 처리합니다.
 
-prompts는 목적과 입력 맥락을 묶습니다. ai_client는 두 호환 방식 모두에서 센터의 API 키를 `Authorization` Bearer 토큰으로 전송합니다. 기본 Anthropic Messages API는 `anthropic-version` 헤더를 함께 보내고 `content` 배열에서 텍스트 블록을 읽습니다. OpenAI Chat Completions API는 `choices[0].message.content`를 읽습니다. formatting은 두 방식에서 얻은 텍스트에 같은 출력 규칙을 적용합니다.
+prompts는 목적과 입력 맥락을 묶습니다. ai_client는 Anthropic Messages API의 `/v1/messages`에 요청을 보냅니다. `Authorization` 헤더에 Bearer 토큰을, `anthropic-version` 헤더에 API 버전을 넣습니다. 응답의 `content` 배열에서 텍스트 블록을 읽고 formatting에서 출력 규칙을 적용합니다.
 
 Git과 API를 분리한 이유는 변경 수집 방식과 통신 방식이 독립적으로 바뀌기 때문입니다. Git 결과를 API 없이 검사하고, API 호출은 Git 없이 가짜 응답으로 검사할 수 있습니다. 프롬프트와 출력 검증도 분리했습니다. 모델에게 규칙을 요청하는 일과 실제 준수 여부를 확인하는 일은 서로 다릅니다.
 
 ## 파라미터와 프롬프트
 
-temperature를 지원하는 모델에서 낮으면 상대적으로 보수적인 표현을 기대할 수 있고 높으면 표현과 선택의 다양성이 커질 수 있습니다. Anthropic 호환 방식에서는 옵션을 생략하면 API 기본 설정을 사용합니다. 센터 GPT-5.5의 이전 OpenAI 호환 실험에서 0.2가 실패하고 1이 성공했으므로 OpenAI 호환 옵션의 기본값은 1입니다. 이 모델을 쓸 때는 max_tokens를 비교합니다.
+temperature를 지원하는 모델에서는 값이 낮을수록 표현이 비슷해지고 높을수록 표현이 다양해지는 경향이 있습니다. 옵션을 생략하면 API 기본 설정을 사용합니다.
 
-max_tokens는 출력 토큰 상한입니다. 토큰은 글자 수와 같지 않습니다. 실제 GPT-5.5 호출에서 상세 PR은 128로 제한하면 잘렸고 1600에서 완성됐습니다. 이를 근거로 기본값을 1600으로 정했습니다. CLI 옵션으로 노출하면 코드를 고치지 않고 같은 변경에서 조건을 비교할 수 있습니다. temperature와 max_tokens를 동시에 바꾸면 원인을 분리하기 어려우므로 한 번에 하나씩 비교합니다.
+max_tokens는 출력 토큰 상한입니다. 상세한 PR을 작성할 여유를 두기 위해 기본값을 1600으로 정했습니다. 같은 변경을 `claude-sonnet-4`로 비교한 실험에서 800과 1600 모두 PR 생성에 성공했고, 1600에서 변경 목적이 더 자세히 나왔습니다. CLI 옵션으로 한 번에 하나씩 값을 바꾸면 같은 Git 변경에서 결과를 비교할 수 있습니다.
 
 프롬프트에는 Git status, diff, 커밋/PR JSON 구조, 제목 제한, 불릿 규칙, 사용자 변경 배경, 상세도를 포함합니다. PR의 Why는 `--context`에 변경 이유가 있으면 이를 우선 반영하고, 배경을 생략하면 diff에서 확인되는 변경 목적을 설명합니다. 두 입력 모두에서 목적을 판단하기 어려울 때는 변경 이유 확인 필요로 표시합니다. 테스트 섹션에는 사용자가 실행할 검증 방법을 제안합니다.
 

@@ -6,7 +6,7 @@ Git 변경 내용을 AI API에 전달해 커밋 메시지와 PR 제목·본문 �
 
 Python 3.10 이상과 Git이 필요합니다. `python-dotenv`로 프로젝트 루트의 `.env`에서 API 키를 읽습니다.
 
-기본 호환 방식은 Anthropic Messages API이고 센터 주소는 `https://copa.codyssey.kr`, 모델 ID는 `claude-sonnet-4`입니다. 센터 콘솔의 Anthropic 설정과 같이 API 키를 Bearer 토큰으로 보냅니다. 다른 모델은 센터 콘솔에서 해당 호환 방식의 모델 ID를 확인해 `AI_MODEL` 또는 `--model`로 지정합니다. `--api-format openai`의 기본 주소와 모델 ID는 각각 `https://copa.codyssey.kr/v1`, `gpt-5.5`입니다.
+코디세이의 Anthropic Messages API를 사용합니다. 기본 주소는 `https://copa.codyssey.kr`, 모델 ID는 `claude-sonnet-4`입니다. 다른 모델을 쓰려면 센터 콘솔에서 Anthropic 호환 모델 ID를 확인해 `AI_MODEL` 또는 `--model`로 지정합니다.
 
 PowerShell에서 프로젝트를 복제하고 필요한 패키지를 설치합니다.
 
@@ -45,17 +45,16 @@ PR의 `Why`는 `--context`로 전달한 배경을 우선 반영합니다. 배경
 
 | 옵션 | 기본값 | 의미 |
 | --- | --- | --- |
-| `--model` | `AI_MODEL` 또는 호환 방식별 기본 모델 | 센터 콘솔에 표시된 모델 ID |
-| `--base-url` | `AI_BASE_URL` 또는 호환 방식별 기본 주소 | HTTPS API 기본 주소 |
-| `--api-format` | anthropic | `anthropic`은 Messages, `openai`는 Chat Completions |
-| `--temperature` | Anthropic은 API 기본값, OpenAI는 1 | 모델이 지원하는 경우 생성의 다양성 설정. Anthropic 입력은 0~1, OpenAI 입력은 0~2 |
+| `--model` | `AI_MODEL` 또는 `claude-sonnet-4` | 센터 콘솔에 표시된 모델 ID |
+| `--base-url` | `AI_BASE_URL` 또는 `https://copa.codyssey.kr` | HTTPS API 기본 주소 |
+| `--temperature` | API 기본값 | 모델이 지원하는 경우 생성의 다양성 설정 (0~1) |
 | `--max-tokens` | 1600 | 출력 토큰 상한 |
 | `--detail` | normal | brief/normal/detailed 프롬프트 상세도 |
 | `--context` | 없음 | 변경 배경·요구사항 |
 | `--safe-mode` | ON | 패턴 마스킹과 전송량 제한 |
 | `--no-safe-mode` | OFF로 변경 | 안전 모드의 패턴 및 전체 전송량 제한 해제. 실제 사용 키 마스킹, 비밀 파일 제외, 새 파일 읽기 상한은 유지 |
 
-모델마다 지원하는 파라미터와 범위가 다릅니다. Anthropic 호환 요청은 `--temperature`를 지정한 경우에만 해당 값을 보냅니다. 센터 GPT-5.5의 이전 OpenAI 호환 실험에서는 temperature=0.2가 HTTP 502 provider_error, 1이 정상 응답이었습니다. 높은 temperature가 반드시 긴 출력을 만들지는 않습니다. max_tokens는 출력 상한이며, 너무 낮으면 JSON이 잘릴 수 있습니다. 잘린 응답은 오류로 처리합니다.
+모델이 지원하는 경우 `--temperature`로 표현의 다양성을 조절할 수 있습니다. 옵션을 생략하면 API 기본값을 사용합니다. `max_tokens`는 출력 상한이며, 너무 낮으면 JSON이 잘릴 수 있습니다. 잘린 응답은 오류로 처리합니다.
 
 ## 출력 예시
 
@@ -155,9 +154,3 @@ python main.py pr --max-tokens 1600 --detail detailed
 2026-12-15에 임시 Git 저장소의 환영 문구 예제로 코디세이 `claude-sonnet-4` 모델을 호출했습니다. `pr`과 `commit` 모두 API를 한 번 호출해 HTTP 200을 받았으며 종료 코드 0으로 초안을 출력했습니다. [실행 기록](evidence/anthropic-run.txt)
 
 2026-12-22에 변경 없는 저장소, API 키 누락, 커밋 메시지 생성 및 PR 생성도 각각 실제 실행으로 확인했습니다. 커밋 제목은 20자, PR 제목은 24자로 출력됐으며 PR 본문의 필수 섹션과 불릿 조건을 충족했습니다. [전체 실행 기록](evidence/)
-
-## 이전 OpenAI 호환 방식 실행 기록
-
-2026-10-13 센터 API에서 OpenAI 호환 방식으로 `gpt-5.5` 모델 목록 조회 및 커밋/PR 생성을 확인했습니다. 커밋은 temperature=1, max_tokens=1000으로 성공했고, PR은 detailed/1600으로 성공했습니다. 동일한 Git 입력에서 PR을 128로 제한하면 생성 상한 오류(종료 1), 1600이면 완성된 세 섹션 출력(종료 0)이 확인됐습니다. 기본값은 PR에 여유를 주기 위해 1600입니다. 성공 응답은 각각 API 1회 호출이었습니다.
-
-실제 결과: [128 토큰](evidence/pr-max-128.txt), [1600 토큰](evidence/pr-max-1600.txt). 이 비교는 토큰 상한에 따른 잘림/완성 차이를 보여 줍니다. 상한을 높이면 언제나 더 자세해진다는 증거는 아닙니다. 테스트와 예시는 키를 파일에 저장하지 않고 실행했습니다.

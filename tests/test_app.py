@@ -51,7 +51,7 @@ class AppTests(unittest.TestCase):
             self.assertIn(expected, out)
             self.assertEqual(api.call_count, 1)
 
-    def test_default_anthropic_commit_and_pr(self):
+    def test_anthropic_commit_and_pr(self):
         cases = [
             ('commit', COMMIT, '--- Commit Message ---', {'AI_API_KEY': KEY},
              'https://copa.codyssey.kr/v1/messages', 'claude-sonnet-4'),
@@ -69,7 +69,6 @@ class AppTests(unittest.TestCase):
                 code, out, err = self.run_cli(command, env=env)
                 self.assertEqual(code, 0, err)
                 self.assertIn(expected, out)
-                self.assertIn('api_format=anthropic', out)
                 opener.return_value.open.assert_called_once()
                 req = opener.return_value.open.call_args.args[0]
                 self.assertEqual(req.full_url, expected_url)
@@ -79,13 +78,6 @@ class AppTests(unittest.TestCase):
                 self.assertEqual(body['model'], expected_model)
                 self.assertEqual(body['max_tokens'], 1600)
                 self.assertNotIn('temperature', body)
-
-    def test_openai_uses_its_own_defaults(self):
-        with patch('main.generate', return_value=PR) as api:
-            code, _, err = self.run_cli('pr', '--api-format', 'openai', env={'AI_API_KEY': KEY})
-        self.assertEqual(code, 0, err)
-        self.assertEqual(api.call_args.args[:3], ('https://copa.codyssey.kr/v1', KEY, 'gpt-5.5'))
-        self.assertEqual(api.call_args.kwargs['api_format'], 'openai')
 
     def test_missing_key_does_not_call_api(self):
         with patch('main.generate') as api:
@@ -138,7 +130,6 @@ class AppTests(unittest.TestCase):
             code, _, _ = self.run_cli('pr', '--temperature', '0.8', '--max-tokens', '1600', '--detail', 'detailed')
         self.assertEqual(code, 0)
         self.assertEqual(api.call_args.args[4:6], (0.8, 1600))
-        self.assertEqual(api.call_args.kwargs['api_format'], 'anthropic')
         self.assertIn('상세도: detailed', api.call_args.args[3])
 
     def test_regeneration_is_bounded(self):
@@ -195,19 +186,11 @@ class AppTests(unittest.TestCase):
         self.assertIn('+print(3)', changes.diff)
 
     def test_invalid_parameters_and_network_error(self):
-        self.assertEqual(self.run_cli('pr', '--temperature', '3')[0], 1)
+        self.assertEqual(self.run_cli('pr', '--temperature', '1.5')[0], 1)
         with patch('main.generate', side_effect=ValueError('연결 실패')):
             code, _, err = self.run_cli('pr')
         self.assertEqual(code, 1)
         self.assertNotIn('Traceback', err)
-
-    def test_center_model_temperature_limit(self):
-        env = {**ENV, 'AI_MODEL': 'gpt-5.5'}
-        with patch('main.generate') as api:
-            code, _, err = self.run_cli('pr', '--api-format', 'openai', '--temperature', '0.2', env=env)
-        self.assertEqual(code, 1)
-        self.assertIn('temperature=1', err)
-        api.assert_not_called()
 
 
 class FormattingTests(unittest.TestCase):
@@ -231,15 +214,16 @@ class FormattingTests(unittest.TestCase):
 
 class HttpTests(unittest.TestCase):
     def test_rest_payload_and_response(self):
-        response = io.StringIO(json.dumps({'choices': [{'message': {'content': PR}, 'finish_reason': 'stop'}]}))
+        response = io.StringIO(json.dumps({'stop_reason': 'end_turn', 'content': [{'type': 'text', 'text': PR}]}))
         with patch('ai_client.request.build_opener') as opener:
             opener.return_value.open.return_value = response
             result = ai_client.generate(ENV['AI_BASE_URL'], KEY, 'model', 'prompt', .2, 1000)
             req = opener.return_value.open.call_args.args[0]
         self.assertEqual(result, PR)
-        self.assertEqual(req.full_url, 'https://example.invalid/v1/chat/completions')
+        self.assertEqual(req.full_url, 'https://example.invalid/v1/messages')
         body = json.loads(req.data)
         self.assertEqual(body['max_tokens'], 1000)
+        self.assertEqual(body['temperature'], .2)
         self.assertEqual(body['messages'][0]['content'], 'prompt')
 
     def test_http_and_network_errors(self):
@@ -249,14 +233,9 @@ class HttpTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ai_client.generate(ENV['AI_BASE_URL'], KEY, 'model', 'prompt', .2, 1000)
 
-    def test_insecure_url_and_truncated_response(self):
+    def test_insecure_url(self):
         with self.assertRaises(ValueError):
             ai_client.generate('http://example.invalid/v1', KEY, 'model', 'prompt', .2, 1000)
-        response = io.StringIO(json.dumps({'choices': [{'message': {'content': '{}'}, 'finish_reason': 'length'}]}))
-        with patch('ai_client.request.build_opener') as opener:
-            opener.return_value.open.return_value = response
-            with self.assertRaisesRegex(ValueError, 'max-tokens'):
-                ai_client.generate(ENV['AI_BASE_URL'], KEY, 'model', 'prompt', .2, 10)
 
     def test_anthropic_truncated_response(self):
         url = 'https://example.invalid/v1/messages'
@@ -264,7 +243,7 @@ class HttpTests(unittest.TestCase):
         with patch('ai_client.request.build_opener') as opener:
             opener.return_value.open.return_value = response
             with self.assertRaisesRegex(ValueError, 'max-tokens'):
-                ai_client.generate(url, KEY, 'model', 'prompt', .2, 10, api_format='anthropic')
+                ai_client.generate(url, KEY, 'model', 'prompt', .2, 10)
             req = opener.return_value.open.call_args.args[0]
             self.assertEqual(req.full_url, url)
             self.assertEqual(json.loads(req.data)['temperature'], .2)

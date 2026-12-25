@@ -186,6 +186,66 @@ python main.py pr --max-tokens 1600 --detail detailed
 
 이번 실행에서는 `max_tokens=1600`에서 Why의 불릿이 1개에서 3개로 늘었고, 다국어 지원과 입력 검증의 목적이 더 자세하게 설명됐습니다. `max_tokens`는 출력 토큰의 상한이며 실제 응답 길이는 모델의 생성 결과에 따라 달라집니다.
 
+<details>
+<summary>max_tokens=800 · 실제 PR 출력 보기</summary>
+
+```text
+--- PR Title ---
+신규 사용자 환영 메시지 데모 앱 초기 구현
+
+--- PR Body ---
+## Why
+- 신규 사용자를 맞이하는 환영/작별 메시지 기능의 기본 구조를 갖춘 데모 앱을 처음으로 구축하기 위한 변경
+
+## What
+- app.py: `greet_user`, `close_session` 함수를 구현하여 이름 검증 후 환영·작별 메시지를 반환하고, `__main__` 블록에서 사용자 입력을 받아 출력
+- greetings.py: 한국어(ko)와 영어(en) 메시지 템플릿을 `MESSAGES` 딕셔너리로 정의하고, `welcome`, `farewell` 함수에서 언어 미지원 시 영어로 폴백 처리
+- validators.py: `validate_name` 함수를 추가하여 공백 제거 후 빈 문자열이면 `ValueError`, `MAX_NAME_LENGTH` 초과 시 `ValueError` 발생
+- settings.py: 기본 언어(`DEFAULT_LANGUAGE='ko'`)와 이름 최대 길이(`MAX_NAME_LENGTH=30`)를 상수로 정의
+- tests/test_greetings.py: 공백 트리밍, 빈 입력 거부, 길이 초과 거부, 미지원 언어 폴백, 작별 메시지 총 5개 단위 테스트 추가
+- README.md: 앱 실행 방법 및 테스트 실행 명령어를 간략히 문서화
+
+## How to Test
+- `python app.py` 실행 후 정상 이름(예: '홍길동')을 입력하여 '환영합니다, 홍길동님!' 메시지 출력 확인
+- 빈 입력 또는 공백만 입력 시 'Input error: Name is required.' 오류 메시지 출력 확인
+- 31자 이상의 이름 입력 시 'Input error: Name is too long.' 오류 메시지 출력 확인
+- `python -m unittest discover -s tests` 실행 후 5개 테스트가 모두 통과하는지 확인
+- greetings.py의 `welcome`/`farewell` 함수에 미지원 언어 코드(예: 'fr')를 직접 전달하여 영어 메시지로 폴백되는지 확인
+```
+
+</details>
+
+<details>
+<summary>max_tokens=1600 · 실제 PR 출력 보기</summary>
+
+```text
+--- PR Title ---
+신규 사용자 환영 메시지 데모 앱 초기 구현
+
+--- PR Body ---
+## Why
+- 신규 사용자를 맞이하는 환영/작별 인사 기능의 동작 방식을 시연하는 예제 프로젝트를 제공하기 위해 초기 코드베이스를 구성하였음
+- 기본 언어를 한국어로 설정하고 영어를 폴백 언어로 지원하는 다국어 인사 흐름을 구현하고자 함
+- 입력값의 공백·빈 문자열·길이 초과를 조기에 감지하여 잘못된 이름이 메시지 생성 단계까지 전달되지 않도록 방어 로직을 갖추고자 함
+
+## What
+- app.py: `greet_user`와 `close_session` 함수를 추가하여 이름 검증 후 환영·작별 메시지를 반환하며, `__main__` 블록에서 사용자 입력을 받아 결과를 출력하고 `ValueError`를 처리함
+- greetings.py: 한국어(`ko`)와 영어(`en`) 메시지 쌍을 담은 `MESSAGES` 딕셔너리를 정의하고, `welcome`·`farewell` 함수에서 알 수 없는 언어 코드를 영어로 폴백하는 로직을 구현함
+- validators.py: `validate_name` 함수를 구현하여 공백 제거 후 빈 문자열이면 `ValueError('Name is required.')`, 최대 길이 초과 시 `ValueError('Name is too long.')`를 발생시킴
+- settings.py: `DEFAULT_LANGUAGE = 'ko'`와 `MAX_NAME_LENGTH = 30` 상수를 정의함
+- tests/test_greetings.py: 공백 트리밍, 빈 입력 거부, 길이 초과 거부, 알 수 없는 언어 폴백, 작별 메시지 출력 등 5개의 단위 테스트를 작성함
+- README.md: 앱 실행 방법(`python app.py`)과 테스트 실행 방법(`python -m unittest discover -s tests`)을 문서화함
+
+## How to Test
+- `python -m unittest discover -s tests` 명령으로 5개 단위 테스트가 모두 통과하는지 확인함
+- `python app.py` 실행 후 정상 이름(예: `Alice`)을 입력하여 `환영합니다, Alice님!` 메시지가 출력되는지 확인함
+- 공백만 입력(예: ` `)하여 `Input error: Name is required.` 메시지가 출력되는지 확인함
+- 31자 이상의 이름을 입력하여 `Input error: Name is too long.` 메시지가 출력되는지 확인함
+- `greet_user('Alice', 'fr')`를 직접 호출하여 영어 폴백 메시지 `Welcome, Alice!`가 반환되는지 확인함
+```
+
+</details>
+
 기능 흐름, 설계 이유, 팀 적용 시 개선 우선순위는 [코드 흐름과 설계 이유](docs/DESIGN.md)를 참고하세요.
 
 ## 실제 Anthropic 호환 방식 실행 기록

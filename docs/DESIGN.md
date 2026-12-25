@@ -4,7 +4,7 @@
 
 `main → git_changes → prompts → ai_client → formatting → 터미널 출력`
 
-main은 CLI 옵션과 환경변수를 읽고 각 단계를 연결합니다. git_changes는 subprocess로 Git을 실행해 status와 diff를 수집합니다. shell=True를 사용하지 않으므로 파일명이 셸 명령으로 실행되지 않습니다. 프롬프트에 들어갈 데이터는 수집 단계에서 안전 처리합니다.
+main은 CLI 옵션과 환경변수를 읽고 각 단계를 연결합니다. `python-dotenv`의 `dotenv_values()`로 현재 저장소의 `.env`를 읽고 `AI_API_KEY`만 Python 프로세스의 환경변수에 반영합니다. git_changes는 subprocess로 Git을 실행해 status와 diff를 수집합니다. shell=True를 사용하지 않으므로 파일명이 셸 명령으로 실행되지 않습니다. 프롬프트에 들어갈 데이터는 수집 단계에서 안전 처리합니다.
 
 prompts는 목적과 입력 맥락을 묶습니다. ai_client는 두 호환 방식 모두에서 센터의 API 키를 `Authorization` Bearer 토큰으로 전송합니다. 기본 Anthropic Messages API는 `anthropic-version` 헤더를 함께 보내고 `content` 배열에서 텍스트 블록을 읽습니다. OpenAI Chat Completions API는 `choices[0].message.content`를 읽습니다. formatting은 두 방식에서 얻은 텍스트에 같은 출력 규칙을 적용합니다.
 

@@ -94,6 +94,17 @@ class AppTests(unittest.TestCase):
         self.assertIn('AI_API_KEY', err)
         api.assert_not_called()
 
+    def test_dotenv_key_takes_priority_and_is_excluded_from_prompt(self):
+        dotenv_key = 'test-dotenv-key'
+        (self.root / '.env').write_text(f'AI_API_KEY={dotenv_key}\n', encoding='utf-8')
+        for env in ({}, ENV):
+            with self.subTest(has_terminal_key=bool(env)), patch('main.generate', return_value=PR) as api:
+                code, out, err = self.run_cli('pr', env=env)
+                self.assertEqual(code, 0, err)
+                self.assertEqual(api.call_args.args[1], dotenv_key)
+                self.assertNotIn(dotenv_key, api.call_args.args[3])
+                self.assertNotIn(dotenv_key, out)
+
     def test_key_wrappers_are_removed_before_the_request(self):
         with patch('main.generate', return_value=PR) as api:
             code, _, err = self.run_cli('pr', env={**ENV, 'AI_API_KEY': f'  "Bearer {KEY}"  '})

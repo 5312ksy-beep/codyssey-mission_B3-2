@@ -4,6 +4,8 @@ import os
 import sys
 from pathlib import Path
 
+from dotenv import dotenv_values
+
 from ai_client import generate
 from formatting import format_result
 from git_changes import collect, mask
@@ -39,7 +41,7 @@ def main(argv: list[str] | None = None) -> int:
         args.model = 'claude-sonnet-4' if args.api_format == 'anthropic' else 'gpt-5.5'
     if args.base_url is None:
         args.base_url = 'https://copa.codyssey.kr' if args.api_format == 'anthropic' else 'https://copa.codyssey.kr/v1'
-    key = normalize_api_key(os.getenv('AI_API_KEY', ''))
+    key = ''
     calls = 0
     try:
         temperature = args.temperature
@@ -50,12 +52,17 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError('--max-tokens는 1 이상이어야 합니다.')
         if args.api_format == 'openai' and temperature is None:
             temperature = 1.0
+        # 현재 저장소의 .env에서 API 키만 읽고, 다른 설정은 기존 환경변수를 사용한다.
+        config = dotenv_values(Path.cwd() / '.env', encoding='utf-8-sig', interpolate=False)
+        if config.get('AI_API_KEY') is not None:
+            os.environ['AI_API_KEY'] = config['AI_API_KEY']
+        key = normalize_api_key(os.getenv('AI_API_KEY', ''))
         changes = collect(Path.cwd(), key, args.safe_mode)
         if not changes.status:
             print('[INFO] 변경 사항이 없습니다. 생성하지 않고 종료합니다.')
             return 0
         if not key:
-            raise ValueError('AI_API_KEY 환경변수가 없습니다. 터미널에서 키를 설정하세요.')
+            raise ValueError('AI_API_KEY 환경변수가 없습니다. .env 또는 터미널에서 키를 설정하세요.')
         if '****' in key or '…' in key or (key.startswith('<') and key.endswith('>')):
             raise ValueError('AI_API_KEY에 가려진 표시나 예시 값이 있습니다. 센터 콘솔에서 전체 키를 복사하세요.')
         if not key.isascii() or any(c.isspace() or not c.isprintable() or c in {'"', "'"} for c in key):

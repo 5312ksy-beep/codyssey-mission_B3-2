@@ -4,22 +4,25 @@ Git 변경 내용을 AI API에 전달해 커밋 메시지와 PR 제목·본문 �
 
 ## 준비
 
-Python 3.10 이상과 Git이 필요합니다. Python 표준 라이브러리만 사용하므로 pip 설치는 필요 없습니다.
+Python 3.10 이상과 Git이 필요합니다. `python-dotenv`로 프로젝트 루트의 `.env`에서 API 키를 읽습니다.
 
 기본 호환 방식은 Anthropic Messages API이고 센터 주소는 `https://copa.codyssey.kr`, 모델 ID는 `claude-sonnet-4`입니다. 센터 콘솔의 Anthropic 설정과 같이 API 키를 Bearer 토큰으로 보냅니다. 다른 모델은 센터 콘솔에서 해당 호환 방식의 모델 ID를 확인해 `AI_MODEL` 또는 `--model`로 지정합니다. `--api-format openai`의 기본 주소와 모델 ID는 각각 `https://copa.codyssey.kr/v1`, `gpt-5.5`입니다.
 
-PowerShell에서 프로젝트 폴더로 이동한 뒤 API 키를 설정합니다.
+PowerShell에서 프로젝트를 복제하고 필요한 패키지를 설치합니다.
 
 ```powershell
 git clone https://github.com/5312ksy-beep/codyssey-mission_B3-2.git
 cd codyssey-mission_B3-2
-# 키를 명령 기록에 직접 남기지 않고 입력받기
-$secret = Read-Host "AI API Key" -AsSecureString
-$env:AI_API_KEY = [System.Net.NetworkCredential]::new("", $secret).Password
-Remove-Variable secret
+python -m pip install -r requirements.txt
 ```
 
-환경변수는 현재 터미널에 적용됩니다. 콘솔에서 복사한 전체 키 값을 입력합니다. 키에 포함된 가림 표시, 예시 값, 내부 공백 등은 API에 보내기 전에 오류로 표시합니다. 키를 코드, README, .env, 화면 캡처에 넣지 마세요.
+Git 저장소 루트에 `.env` 파일을 만들고 아래 예시의 값을 콘솔에서 복사한 전체 키로 바꿉니다.
+
+```dotenv
+AI_API_KEY=발급받은_전체_키
+```
+
+프로그램은 `.env`의 `AI_API_KEY`를 현재 Python 프로세스의 환경변수에 설정합니다. 파일에 키 항목이 없으면 터미널의 `AI_API_KEY`를 사용합니다. `.env`는 `.gitignore`에서 제외합니다. 실제 키는 코드, README, 화면 캡처에 넣지 마세요.
 
 ## 실행
 
@@ -101,7 +104,7 @@ fix: 입력 오류 안내 개선
 | --- | --- | ---: | ---: |
 | 커밋 또는 PR 생성 성공 | 생성된 제목과 본문 | 0 | 1 (형식 재시도 시 2) |
 | 변경 사항 없음 | `[INFO] 변경 사항이 없습니다. 생성하지 않고 종료합니다.` | 0 | 0 |
-| 변경 사항이 있고 API 키 누락 | `[ERROR] AI_API_KEY 환경변수가 없습니다. 터미널에서 키를 설정하세요.` | 1 | 0 |
+| 변경 사항이 있고 API 키 누락 | `[ERROR] AI_API_KEY 환경변수가 없습니다. .env 또는 터미널에서 키를 설정하세요.` | 1 | 0 |
 | API 인증 실패 또는 네트워크 오류 | 오류 원인과 확인할 설정 안내 | 1 | 1 (형식 재시도 중 실패 시 2) |
 
 인자 오류는 종료 코드 2, 사용자 실행 취소는 130을 반환합니다. 다음 명령으로 마지막 실행의 종료 코드를 확인할 수 있습니다.
